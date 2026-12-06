@@ -76,4 +76,4 @@ Bodies are not masked.
 |---|---|
 | DataPower → Fluent Bit (async) | one record per HTTP POST |
 | DataPower → Fluent Bit (file) | chunk lines `F5_TELEMETRY_CHUNK: <id>\|<seq>\|<total>\|<slice>` (≤ 1,500 characters each) |
-| Fluent Bit → CE | `json_stream`: one or more records concatenated per POST. **Open item:** confirm CE support for multiple records per POST |
+| Fluent Bit → CE | `json_stream`: one or more records concatenated per POST (up to ~1,000 observed under load). **Open item:** confirm CE support for multiple records per POST |

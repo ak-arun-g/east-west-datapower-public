@@ -70,7 +70,7 @@ payloads captured or not captured as specified.
 | Backend 404 / 500 / 503 | GET | status passed through and recorded |
 | No `X-Request-ID` | GET | `dp-<ts>-<rand>` generated |
 | Credential masking | POST | `authorization`, `cookie`, `x-api-key`, `set-cookie` = `[REDACTED]`; no secret anywhere in the record; client still receives `Set-Cookie` |
-| CE acceptance | — | 0 schema failures, 0 token/content-type rejections, client certificate CN verified |
+| CE acceptance | — | 0 schema failures, 0 token/content-type rejections, client certificate CN verified. Fluent Bit batched up to 669 (async) / 1,052 (file) records per POST to the stand-in |
 
 ### 3.2 Functional — transparency (`tests/functional/test_transparency.py`)
 
@@ -86,26 +86,40 @@ and echoed payload must be identical.
 ### 3.3 Resilience — receiver fault matrix (`tests/resilience/test_fault_matrix.py`, async)
 
 Fluent Bit stays healthy, so telemetry stays ON and every transaction attempts a send to the
-faulty receiver. 15 sequential + 200 concurrent (c=20) requests per fault.
+faulty receiver. This is a worst case that the health gate normally cuts short (see below).
+15 sequential + 200 concurrent (c=20) requests per fault. Native x86-64:
 
 | Receiver behaviour | Client failures | Sequential p50 | c=20 p50 | c=20 p99 | c=20 req/s | Delivered |
 |---|---:|---:|---:|---:|---:|---|
-| healthy receiver (204) | 0 | 7 ms | 16 ms | 33 ms | 1036 | 215/215 |
-| HTTP 500 | 0 | 7 ms | 16 ms | 25 ms | 1159 | — |
-| slow (5 s) | 0 | 7 ms | 17 ms | 31 ms | 1089 | — |
-| hang (never replies) | 0 | 6 ms | 15 ms | 25 ms | 1235 | — |
-| connection refused | 0 | 6 ms | 15 ms | 23 ms | 1191 | — |
-| unroutable (black hole) | 0 | 7 ms | 16 ms | 34 ms | 1065 | — |
+| healthy receiver (204) | 0 | 3 ms | 21 ms | 46 ms | 812 | 215/215 |
+| HTTP 500 | 0 | 3 ms | 21 ms | 50 ms | 788 | — |
+| connection refused | 0 | 3 ms | 20 ms | 53 ms | 772 | — |
+| slow (5 s) | 0 | 3 ms | 26 ms | 60 ms | 616 | — |
+| unroutable (black hole) | 0 | 3 ms | 28 ms | 65 ms | 585 | — |
+| hang (never replies) | 0 | 3 ms | 29 ms | 113 ms | 536 | — |
 
-### 3.4 Resilience — health gate (`tests/resilience/test_health_gate.py`)
+Interpretation:
+
+- **No client ever waits for the receiver.** Sequential latency is 3 ms in every case, and
+  there were 0 failures across 1,290 requests.
+- **Under concurrent load, receivers that hold connections cost capacity.** Slow, black-hole
+  and hang receivers keep each pending send open for up to the 2 s user agent timeout, which
+  consumes DataPower resources. At c=20, throughput fell by up to 34% and p99 rose from 46 to
+  113 ms while every transaction kept sending to a hung receiver.
+- **The health gate bounds this in practice.** A hung or failing Fluent Bit fails its health
+  or metrics check, and the gate turns OFF within one 3 s cycle (§3.4: 0.5 s observed). The
+  degradation above therefore lasts seconds, not the whole outage. The fault matrix keeps the
+  gate open on purpose to measure the worst case.
+
+### 3.4 Resilience — health gate (`tests/resilience/test_health_gate.py`, native x86-64)
 
 | Scenario | Mode | Result |
 |---|---|---|
-| Receiver unreachable → OFF; recovery → ON | async | ✓ OFF 2.5 s after failure (last record), ON 7.6 s after recovery; 0 client failures |
-| Fluent Bit stopped → traffic unaffected; restart → ON | async | ✓ |
+| Receiver unreachable → OFF; recovery → ON | async | ✓ OFF 0.5 s after failure (last record), ON 6.4 s after recovery; 0 client failures, p99 8 ms |
+| Fluent Bit stopped → traffic unaffected; restart → ON | async | ✓ 0 client failures, p99 9 ms |
 | `enabled=false` → no records; `true` → records | both | ✓ |
-| `sample_rate=4` → ~25% captured | both | async ✓ (47/200), file ✓ (52/200) |
-| Fluent Bit stopped (file mode) → traffic unaffected; backlog shipped after restart | file | ✓ (30/30) |
+| `sample_rate=4` → ~25% captured | both | async ✓ (42/200), file ✓ (49/200) |
+| Fluent Bit stopped (file mode) → traffic unaffected; backlog shipped after restart | file | ✓ 32/32 delivered after restart; p99 6 ms |
 
 ### 3.5 Performance — native x86-64 (reference)
 

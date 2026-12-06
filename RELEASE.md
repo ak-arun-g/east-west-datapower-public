@@ -14,7 +14,7 @@ engineered so that **client traffic is never blocked or modified by telemetry**.
 
 | Capability | Detail |
 |---|---|
-| Non-blocking delivery | `results-async` fire-and-forget POST; no network wait on the live path. Measured 0 client failures and unchanged latency with a hung, slow, failing, refusing or unroutable receiver |
+| Non-blocking delivery | `results-async` fire-and-forget POST; no network wait on the live path. 0 client failures with a hung, slow, failing, refusing or unroutable receiver; the health gate stops sends to a failed receiver within ~3 s |
 | Automatic health gate | Telemetry turns OFF within ~3 s when Fluent Bit or the receiver is unhealthy and back ON after recovery. While OFF, the gateway does pure pass-through: no capture, no send attempt, no log entries |
 | Two delivery modes | `async` (default, HTTP to Fluent Bit) and `file` (log target + Fluent Bit tail). One rule layout; switch at runtime |
 | CE-ready output | 13-field CE record; Fluent Bit delivers over mutual TLS with the `x-volterra-apisec-auth-token` header |

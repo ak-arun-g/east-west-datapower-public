@@ -120,7 +120,7 @@ Telemetry is **best-effort**. The API transaction always takes priority.
 | Fluent Bit down or unhealthy | None | OFF within one watcher cycle (≈3 s). Back ON after 3 consecutive passing checks (≈9 s) |
 | CE unreachable (receiver check configured) | None | Same as above |
 | CE returns errors (Fluent Bit output errors rising) | None | OFF until errors stop rising |
-| Receiver slow / hangs | None. Measured p50 8–9 ms in all fault cases | Sends time out after 2 s; records in flight are lost |
+| Receiver slow / hangs | No wait and no failures (sequential p50 3 ms). Under heavy concurrency, pending sends cost capacity (up to −34% throughput, p99 46 → 113 ms) until the gate turns OFF within ~3 s | Sends time out after 2 s; records in flight are lost |
 | Health watcher stops (e.g. domain quiesced) | None | State expires after 10 s, so telemetry is OFF |
 | Telemetry script error | None. All errors are contained, output is NULL, the skip rule is selected | That record is lost |
 | Burst beyond delivery capacity | None | Some records may be dropped (best-effort). Natively, a 1,000-request burst was delivered 99.9–100% |
@@ -151,8 +151,10 @@ Measured on DataPower 10.6.0.6, native Linux x86-64 (AWS EC2), at saturation (c=
 | async mode, ON (every transaction captured) | **69%** | ~+5 ms | ~270 MiB peak |
 | file mode, ON | 58% | ~+8 ms | ~270 MiB peak |
 
-- In every receiver fault scenario (hang, slow, 500, refused, black hole), client latency was
-  unchanged and there were 0 client failures.
+- In every receiver fault scenario (hang, slow, 500, refused, black hole) there were 0
+  client failures and no client waited for the receiver. Under heavy concurrency, a receiver
+  that holds connections costs capacity until the health gate turns OFF (≤ ~3 s).
+  See the test report, §3.3.
 - At lower than peak load the overhead is CPU only. `sample_rate` reduces it proportionally.
 - The absolute req/s from the lab is not a capacity figure: the load generator shared the
   host. Full details: [Test Report](../testing/test-report.md).
