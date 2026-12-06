@@ -35,7 +35,7 @@ On native x86-64:
 
 | Item | Value |
 |---|---|
-| DataPower (reference) | `icr.io/cpopen/datapower/datapower-limited:10.6.0.6`, container, **native Linux x86-64** (AWS EC2, Docker Engine) |
+| DataPower (reference) | `icr.io/cpopen/datapower/datapower-limited:10.6.0.6`, container, **native x86-64**: AWS EC2, Amazon Linux 2023 (kernel 6.18), Docker Engine |
 | DataPower (development) | Same image, x86-64 emulated on ARM64 (Apple Silicon, Docker Desktop) |
 | Load generator | Python keep-alive clients **on the same host** as DataPower (see §3.5) |
 | Fluent Bit | `fluent/fluent-bit:3.1` |

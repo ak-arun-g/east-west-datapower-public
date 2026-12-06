@@ -43,7 +43,7 @@ Full matrix: [docs/reference/compatibility.md](docs/reference/compatibility.md).
 | Resilience: health gate, Fluent Bit outage, enable/disable, sampling | ✓ | ✓ |
 | Performance: overhead vs. baseline, CPU/memory, burst delivery | ✓ | ✓ |
 
-All suites passed on **native Linux x86-64** (AWS EC2) and on the emulated development lab.
+All suites passed on **native Linux x86-64** (AWS EC2, Amazon Linux 2023) and on the emulated development lab.
 
 | Performance (native x86-64, saturation) | async | file |
 |---|---:|---:|

@@ -20,7 +20,7 @@ To test another firmware image: `make up DP_IMAGE=<registry>/<image>:<tag> && ma
 
 | Form factor | Status | Notes |
 |---|---|---|
-| Docker container (Linux x86-64) | **Tested** | Native, AWS EC2 Linux x86-64, Docker Engine |
+| Docker container (Linux x86-64) | **Tested** | Native: AWS EC2, Amazon Linux 2023 (kernel 6.18), Docker Engine |
 | Kubernetes / OpenShift (Linux x86-64) | Expected | Same container image |
 | Linux form factor | Expected | Uses no container-specific feature |
 | Virtual appliance (VMware, Hyper-V, KVM) | Expected | |
