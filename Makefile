@@ -63,9 +63,9 @@ config: ## Re-render telemetry-config.json only (applies live within ~3 s, no re
 .PHONY: status
 status: ## Show containers, telemetry gate state and CE stand-in counters
 	@$(COMPOSE) ps
-	@echo; echo "Fluent Bit health: $$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:12020/api/v1/health)"
+	@echo; echo "Fluent Bit health: $$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$${LAB_PORT_FLB:-12020}/api/v1/health)"
 	@echo "Health gate transitions (latest):"; grep -h 'F5_TELEMETRY_HEALTH' $(RUN)/logs/*.log 2>/dev/null | tail -3 || true
-	@echo "CE stand-in: $$(curl -s http://127.0.0.1:18091/stats)"
+	@echo "CE stand-in: $$(curl -s http://127.0.0.1:$${LAB_PORT_CE:-18091}/stats)"
 
 .PHONY: logs
 logs: ## Follow logs of all lab containers
@@ -73,12 +73,16 @@ logs: ## Follow logs of all lab containers
 
 # ---------------------------------------------------------------- tests
 .PHONY: test
-test: test-functional test-resilience ## Functional + resilience suites against the running lab
+test: test-functional test-wsp test-resilience ## Functional (MPGW + WSP) + resilience suites against the running lab
 
 .PHONY: test-functional
-test-functional: ## Capture correctness, CE schema, masking, transparency
+test-functional: ## MPGW: capture correctness, CE schema, masking, transparency
 	@$(PY) tests/functional/test_capture.py
 	@$(PY) tests/functional/test_transparency.py
+
+.PHONY: test-wsp
+test-wsp: ## Web Service Proxy: SOAP 1.1/1.2 capture, transparency, WSDL validation, faults
+	@$(PY) tests/functional/test_wsp.py
 
 .PHONY: test-resilience
 test-resilience: ## Receiver faults, health gate, outage and recovery
