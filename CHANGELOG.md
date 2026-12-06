@@ -30,6 +30,11 @@ First general release.
 - Documentation: HLD, LLD, installation, operations, configuration, record format,
   compatibility, test report, ADRs.
 
+### Verified
+
+- All suites pass on native Linux x86-64 (AWS EC2): telemetry OFF has no measurable cost
+  (96–102% of baseline); async telemetry ON keeps 69% of peak throughput, at ~+5 ms p50.
+
 ### Security
 
 - No credentials or key material in the repository. Lab secrets are generated at run time.

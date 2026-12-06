@@ -37,15 +37,21 @@ Full matrix: [docs/reference/compatibility.md](docs/reference/compatibility.md).
 
 | Suite | async | file |
 |---|---|---|
-| Functional: capture, CE schema, masking, status codes | see [test report](docs/testing/test-report.md) | see test report |
+| Functional: capture, CE schema, masking, status codes | ✓ | ✓ |
 | Functional: transparency (identical client responses, 1,200 concurrent mixed requests) | ✓ | ✓ |
 | Resilience: receiver fault matrix (6 fault types) | ✓ | n/a (no network send) |
 | Resilience: health gate, Fluent Bit outage, enable/disable, sampling | ✓ | ✓ |
 | Performance: overhead vs. baseline, CPU/memory, burst delivery | ✓ | ✓ |
 
-All results were produced in the reference lab (DataPower container under x86 emulation).
-The emulated numbers are valid for correctness and resilience. **Performance figures are
-indicative only**; see the open items.
+All suites passed on **native Linux x86-64** (AWS EC2) and on the emulated development lab.
+
+| Performance (native x86-64, saturation) | async | file |
+|---|---:|---:|
+| Telemetry OFF, % of baseline throughput | 96% | 102% |
+| Telemetry ON, % of baseline throughput | 69% | 58% |
+| Added p50 latency when ON | ~+5 ms | ~+8 ms |
+| DataPower memory peak | 273 MiB | 266 MiB |
+| 1,000-request burst delivered | 99.9% in 3 s | 100% in 36 s |
 
 ## Upgrade notes
 
@@ -55,8 +61,8 @@ First release. Nothing to upgrade from.
 
 1. **Best-effort delivery.** Records in flight when the receiver fails, and records produced
    while the gate is OFF, are not delivered. This is by design: traffic takes priority.
-2. **file mode throughput** is limited by the DataPower log target write rate. Use async mode
-   for high-volume APIs.
+2. **file mode delivery** is limited by the DataPower log target write rate (~28 records/s at
+   defaults). Use async mode for high-volume APIs.
 3. **Bodies are not masked.** Only headers are. Use `capture_body=false` or narrow
    `capturable_types` for APIs with regulated payloads.
 4. **MPGW only.** API Connect API Gateway (`apigw`), WSP and XML Firewall are not validated.
@@ -67,10 +73,10 @@ First release. Nothing to upgrade from.
 
 | # | Item | Owner |
 |---|---|---|
-| 1 | Performance and file-mode drain rate on native x86-64 DataPower | Engineering |
-| 2 | Validate the optional `dist` state store (gateway-peering) on native firmware | Engineering |
-| 3 | Confirm CE acceptance of multiple records per POST (`json_stream`) and the expected `dst` format | F5 |
-| 4 | End-to-end validation against a production CE endpoint | F5 + customer |
+| 1 | Validate the optional `dist` state store (gateway-peering) on native x86-64 | Engineering |
+| 2 | Confirm CE acceptance of multiple records per POST (`json_stream`) and the expected `dst` format | F5 |
+| 3 | End-to-end validation against a production CE endpoint | F5 + customer |
+| 4 | Absolute capacity per core (external load generator) and 24 h soak | Engineering |
 
 ## Artifacts
 

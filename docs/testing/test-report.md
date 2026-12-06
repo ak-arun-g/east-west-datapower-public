@@ -5,6 +5,7 @@
 | Release | 1.0.0 |
 | Test date | 2026-12-06 |
 | Audience | Product management, engineering, customer architects |
+| Reference run | Native Linux x86-64 (AWS EC2), `make test-all`. All suites pass in both modes |
 | Reproduce | `make test-all` (writes `tests/results/SUMMARY.md`) |
 
 ## 1. Summary
@@ -17,15 +18,26 @@
 | Resilience: health gate, outages, enable/disable, sampling | ✓ 11/11 passed | ✓ 6/6 passed |
 | Performance: overhead, CPU/memory, burst delivery | ✓ 2/2 passed | ✓ 2/2 passed |
 
-**Verdict:** the solution meets its primary requirement in the reference lab. Client traffic
-was never blocked, failed or altered by telemetry in any test, in either mode, including
-every receiver failure scenario.
+Results are identical on native Linux x86-64 (reference) and on the emulated development lab.
+
+**Verdict:** the solution meets its primary requirement. Client traffic was never blocked,
+failed or altered by telemetry in any test, in either mode, including every receiver failure
+scenario.
+
+On native x86-64:
+
+- **Telemetry OFF** (the gate closed, or disabled): no measurable cost, 96–102% of baseline throughput.
+- **Telemetry ON, async mode:** 69% of baseline throughput at saturation, +5 ms p50 latency,
+  DataPower memory flat at about 270 MiB. A burst of 1,000 requests was delivered in full
+  within 3 s.
 
 ## 2. Test environment
 
 | Item | Value |
 |---|---|
-| DataPower | `icr.io/cpopen/datapower/datapower-limited:10.6.0.6`, container, **x86-64 emulated on ARM64** (Apple Silicon, Docker Desktop) |
+| DataPower (reference) | `icr.io/cpopen/datapower/datapower-limited:10.6.0.6`, container, **native Linux x86-64** (AWS EC2, Docker Engine) |
+| DataPower (development) | Same image, x86-64 emulated on ARM64 (Apple Silicon, Docker Desktop) |
+| Load generator | Python keep-alive clients **on the same host** as DataPower (see §3.5) |
 | Fluent Bit | `fluent/fluent-bit:3.1` |
 | CE | Lab stand-in (`lab/ce-standin`). Requires mutual TLS with a client certificate from the lab CA and the exact `x-volterra-apisec-auth-token`; validates every record against the 13-field schema |
 | Backend | Echo service: JSON, XML, SOAP 1.1, SOAP 1.2, status and Set-Cookie injection |
@@ -33,10 +45,9 @@ every receiver failure scenario.
 | Baseline | Second MPGW on the same appliance, same backend, **no** telemetry actions |
 | Credentials | Generated per run (`make certs`): throw-away CA, server and client certificates, token, admin password |
 
-> **Emulation caveat.** x86 emulation slows DataPower by a large, uneven factor and has shown
-> occasional emulator crashes under heavy error logging. Correctness and resilience results are
-> valid. Absolute throughput and latency are not representative of production hardware.
-> Ratios are indicative. Native x86-64 validation is open item #1.
+> **Emulated development lab.** Functional and resilience results were identical under
+> emulation. Emulation inflates GatewayScript cost several-fold, which is why the emulated
+> overhead figures (§3.6) are much worse than native. Use the native figures for sizing.
 
 ## 3. Coverage
 
@@ -96,41 +107,56 @@ faulty receiver. 15 sequential + 200 concurrent (c=20) requests per fault.
 | `sample_rate=4` → ~25% captured | both | async ✓ (47/200), file ✓ (52/200) |
 | Fluent Bit stopped (file mode) → traffic unaffected; backlog shipped after restart | file | ✓ (30/30) |
 
-### 3.5 Performance (`tests/performance/test_overhead.py`)
+### 3.5 Performance — native x86-64 (reference)
 
 Keep-alive clients at c=20 with a 400-byte JSON body; 3 alternating rounds of 20 s against
-the baseline and telemetry gateways; medians shown.
+the baseline and telemetry gateways; medians shown. Thresholds enforced (`PERF_ENFORCE=1`):
+telemetry ON ≥ 60% and OFF ≥ 85% of baseline. **Passed.**
 
 | Metric | async | file |
 |---|---:|---:|
-| Baseline (no telemetry) req/s | 3644 | 3638 |
-| Telemetry ON req/s | 1317 | 1231 |
-| Telemetry ON, % of baseline | 36% | 34% |
-| Telemetry OFF req/s | 2482 | 2335 |
-| Telemetry OFF, % of baseline | 68% | 64% |
-| Baseline p50 / p99 | 4.8 / 13.9 ms | 4.9 / 13.6 ms |
-| Telemetry ON p50 / p99 | 14.5 / 28.1 ms | 14.5 / 40.2 ms |
-| DataPower CPU avg (% of one core) | 900% | 959% |
-| DataPower memory peak | 868 MiB | 866 MiB |
+| Baseline (no telemetry) req/s | 1689 | 1624 |
+| Telemetry ON req/s | 1159 | 942 |
+| **Telemetry ON, % of baseline** | **69%** | **58%** |
+| Telemetry OFF req/s | 1617 | 1664 |
+| **Telemetry OFF, % of baseline** | **96%** | **102%** |
+| Telemetry ON p50 / p99 | 15.6 / 42.7 ms | 18.7 / 58.8 ms |
+| Baseline p50 / p99 (separate async-only run) | 10.6 / 32.9 ms | — |
+| DataPower CPU avg (% of one core) | 178% | 175% |
+| DataPower memory peak | 273 MiB | 266 MiB |
 | Burst 1,000 req: client success | 1000 | 1000 |
-| Burst: records delivered | 100.0% | 0.0% |
-| Burst: time to deliver | 3.0 s | 1.0 s |
+| Burst: records delivered | 99.9% | 100.0% |
+| Burst: time to deliver | 3.3 s | 35.7 s |
 
 Interpretation:
 
-- **file mode burst delivery (0% within the measurement window)** is expected under sustained
-  load. The burst ran right after ~20 minutes of saturation load, which had already queued tens
-  of thousands of records behind the log target's write rate (`rate-limit 100` events/s; Fluent
-  Bit had shipped ~9,000 of ~19,000 tailed records when the window closed). Client traffic was
-  unaffected (1,000/1,000 OK). This is the documented file-mode limit: use async mode for
-  high-volume APIs. Native x86-64 measurement is open item #1.
+- **Telemetry OFF has no measurable cost** (96–102% is within run-to-run variation). When the
+  gate is closed, the request and response scripts return after one state read and one `setvar`.
+- **Telemetry ON costs about 30% of peak throughput in async mode** at saturation. That is the
+  CPU for copying headers, base64-encoding bodies up to 8 KB, and building JSON. Latency rises
+  about +5 ms at p50. The send itself is asynchronous and never on the client path.
+- **file mode** costs more on DataPower (58%), because each record is also written through
+  the log subsystem. Its delivery is rate-limited: a 1,000-record burst took 36 s to deliver
+  (~28 records/s at the default `rate-limit 100` events/s and ~3–4 chunks per record), against
+  3 s in async mode. Use async mode for high-volume APIs.
+- **Memory is flat and small** (~270 MiB peak) in both modes. With the 2 s user agent timeout,
+  memory stayed bounded in every fault scenario.
+- **Absolute req/s is a lab figure, not a DataPower capacity figure.** The load generator ran
+  on the same instance, and DataPower used only about 1.8 cores, so the client is the likely
+  ceiling. Ratios and latencies compare the two gateways under identical load and are valid.
 
-- **Telemetry ON** costs the CPU to copy headers, base64-encode bodies and build JSON in
-  GatewayScript. The send itself is asynchronous.
-- **Telemetry OFF** still runs two lightweight GatewayScript actions per transaction (state
-  read, and the skip selection). Under emulation, GatewayScript start-up dominates this cost.
-- DataPower memory stayed flat. With the 2 s user agent timeout, memory remained bounded in
-  every fault scenario; with the default 300 s timeout it grew to 5.6 GiB in early testing.
+### 3.6 Performance — emulated development lab (for reference)
+
+| Metric | async | file |
+|---|---:|---:|
+| Telemetry ON, % of baseline | 36% | 34% |
+| Telemetry OFF, % of baseline | 68% | 64% |
+| DataPower CPU avg (% of one core) | 900% | 959% |
+| DataPower memory peak | 868 MiB | 866 MiB |
+
+Under emulation the overhead is dominated by emulated GatewayScript execution. The emulated
+file-mode burst (0% delivered within the window) ran behind a backlog of ~20 minutes of
+saturation load. Natively, the same burst was fully delivered in 36 s.
 
 ## 4. Defects found and fixed during qualification
 
@@ -149,8 +175,9 @@ Interpretation:
 
 | # | Item | Plan |
 |---|---|---|
-| 1 | Native x86-64 performance and file-mode drain rate | Re-run `make test-all` on a Linux x86-64 host; record in 1.0.1 |
-| 2 | `dist` state store (gateway-peering does not start under emulation) | Validate on native firmware |
+| 1 | ~~Native x86-64 performance and file-mode drain rate~~ | **Done**: §3.5 |
+| 2 | `dist` state store (gateway-peering does not start under emulation) | Run `make up STORE=dist && make test` on native x86-64 |
 | 3 | Real F5 CE: multi-record POST (`json_stream`), `dst` format, production mTLS | Joint test with F5 |
 | 4 | DataPower 10.5 LTS and other 10.6 fix packs | `make test-all DP_IMAGE=...` |
 | 5 | Long-duration soak (24 h) and memory trend | Native environment |
+| 6 | Absolute capacity (req/s per core) with an external load generator | Separate client instance; higher concurrency |

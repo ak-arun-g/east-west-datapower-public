@@ -98,8 +98,8 @@ This solution makes DataPower report each API transaction to the F5 CE without:
 | Path | `results-async` HTTP POST → Fluent Bit HTTP input | `console.error` → DataPower log target file → Fluent Bit tail |
 | Network call from DataPower | Yes, fire-and-forget, 2 s timeout | None |
 | Shared filesystem needed | No | Yes. Fluent Bit must read the DataPower log directory |
-| Latency to CE | ~1 s | Seconds to minutes; limited by log target write rate |
-| Measured throughput share (lab, emulated) | ~40% of no-telemetry baseline | ~28–30% |
+| Latency to CE | ~1 s (1,000-record burst delivered in 3 s) | Seconds to minutes; limited by log target write rate (1,000-record burst in 36 s) |
+| Throughput vs no-telemetry baseline (native x86-64, saturation) | 69% | 58% |
 | When to choose | Default for all deployments | Network path from DataPower to Fluent Bit not allowed, Fluent Bit co-located on the same host |
 
 ## 5. Key design decisions
@@ -123,7 +123,7 @@ Telemetry is **best-effort**. The API transaction always takes priority.
 | Receiver slow / hangs | None. Measured p50 8–9 ms in all fault cases | Sends time out after 2 s; records in flight are lost |
 | Health watcher stops (e.g. domain quiesced) | None | State expires after 10 s, so telemetry is OFF |
 | Telemetry script error | None. All errors are contained, output is NULL, the skip rule is selected | That record is lost |
-| Burst beyond delivery capacity | None | Some records are dropped. Observed ~3% under saturation in the emulated lab |
+| Burst beyond delivery capacity | None | Some records may be dropped (best-effort). Natively, a 1,000-request burst was delivered 99.9–100% |
 
 ## 7. Security
 
@@ -143,18 +143,19 @@ See [SECURITY.md](../../SECURITY.md) for vulnerability reporting.
 
 ## 8. Performance summary
 
-Measured in the reference lab (DataPower 10.6.0.6 container under x86 emulation on ARM).
-Absolute numbers are not representative of production hardware; ratios are indicative.
+Measured on DataPower 10.6.0.6, native Linux x86-64 (AWS EC2), at saturation (c=20).
 
-| Scenario | Throughput vs no-telemetry baseline |
-|---|---|
-| Telemetry configured, OFF (pass-through) | ~81% |
-| async mode, ON | ~40% |
-| file mode, ON | ~28–30% |
+| Scenario | Throughput vs no-telemetry baseline | Added p50 latency | DataPower memory |
+|---|---|---|---|
+| Telemetry configured, OFF (gate closed / disabled) | **96–102%** (no measurable cost) | none | flat |
+| async mode, ON (every transaction captured) | **69%** | ~+5 ms | ~270 MiB peak |
+| file mode, ON | 58% | ~+8 ms | ~270 MiB peak |
 
-Client latency stayed at p50 8–9 ms in every receiver fault scenario: hang, slow, 500,
-refused and black-hole. Full details: [Test Report](../testing/test-report.md).
-Validation on native x86 Linux is a release follow-up (see §10).
+- In every receiver fault scenario (hang, slow, 500, refused, black hole), client latency was
+  unchanged and there were 0 client failures.
+- At lower than peak load the overhead is CPU only. `sample_rate` reduces it proportionally.
+- The absolute req/s from the lab is not a capacity figure: the load generator shared the
+  host. Full details: [Test Report](../testing/test-report.md).
 
 ## 9. Supportability
 
@@ -170,7 +171,8 @@ Validation on native x86 Linux is a release follow-up (see §10).
 
 | # | Item | Owner | Impact |
 |---|---|---|---|
-| 1 | Re-run the performance and file-mode drain tests on native x86 Linux DataPower | Engineering | Production sizing figures |
+| 1 | ~~Native x86 Linux performance and file-mode drain~~. Done; see §8 | Engineering | — |
 | 2 | Validate the `dist` state store (gateway-peering) on native firmware; it does not start under emulation | Engineering | Optional feature |
 | 3 | Confirm that the CE accepts multiple records per POST (`json_stream`) and the expected `dst` format | F5 | CE ingestion |
 | 4 | End-to-end test against a real CE endpoint with production mTLS material | F5 + customer | Go-live |
+| 5 | Absolute capacity per core with an external load generator; 24 h soak | Engineering | Sizing guide |

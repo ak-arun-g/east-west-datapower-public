@@ -8,7 +8,7 @@ pre-production environment first. **Not supported** means it is out of scope for
 
 | Firmware | Status | Notes |
 |---|---|---|
-| 10.6.0.6 | **Tested** | `datapower-limited` container image, x86-64. In the reference lab it runs under emulation on ARM |
+| 10.6.0.6 | **Tested** | `datapower-limited` container image on native Linux x86-64 (reference) and emulated on ARM (development) |
 | 10.6.0.x (other fix packs) | Expected | Same feature set |
 | 10.5.0.x LTS | Expected | All required features (GatewayScript `require`, `results-async` with variable destination, `schedule-rule`, user agent `add-header-policy`, on-error) exist in 10.5 |
 | 10.6 CD releases (10.6.1+) | Expected | Re-run `make test` with `DP_IMAGE=<image>` |
@@ -20,7 +20,8 @@ To test another firmware image: `make up DP_IMAGE=<registry>/<image>:<tag> && ma
 
 | Form factor | Status | Notes |
 |---|---|---|
-| Docker / Kubernetes container (Linux x86-64) | **Tested** (emulated) | Native x86-64 run is an open item |
+| Docker container (Linux x86-64) | **Tested** | Native, AWS EC2 Linux x86-64, Docker Engine |
+| Kubernetes / OpenShift (Linux x86-64) | Expected | Same container image |
 | Linux form factor | Expected | Uses no container-specific feature |
 | Virtual appliance (VMware, Hyper-V, KVM) | Expected | |
 | Physical appliance | Expected | |
@@ -68,7 +69,7 @@ To test another firmware image: `make up DP_IMAGE=<registry>/<image>:<tag> && ma
 | Fluent Bit | 3.1 | **Tested** |
 | Fluent Bit | 2.2.x, 3.0.x, 3.2+ | Expected (same input/output plug-ins) |
 | async mode | — | **Tested** |
-| file mode | — | **Tested**. Delivery rate limited by the DataPower log target; see the test report |
+| file mode | — | **Tested**. Delivery rate limited by the DataPower log target (~28 records/s at defaults); see the test report |
 | `STORE='file'` state store | — | **Tested** |
 | `STORE='dist'` state store (gateway-peering) | — | Expected. Gateway-peering does not start under x86 emulation; validate on native firmware |
 | F5 CE, mTLS + token | — | **Tested against a stand-in** that enforces mTLS, the token and the 13-field schema. A real CE test is an open item |
