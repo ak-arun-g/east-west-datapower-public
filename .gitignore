@@ -1,0 +1,27 @@
+# Generated lab material: certificates, keys, token, admin user, rendered config, logs
+lab/.run/
+
+# Test output and release bundles
+tests/results/
+dist/
+
+# Secrets - never commit
+.env
+*.env
+!*.env.example
+*.key
+*.pem
+*.crt
+*.p12
+*.pfx
+*.jks
+auto-user.cfg
+
+# Tooling
+__pycache__/
+*.pyc
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.bak

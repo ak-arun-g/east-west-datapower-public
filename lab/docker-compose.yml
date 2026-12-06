@@ -1,0 +1,114 @@
+# ==============================================================================
+# DataPower API Telemetry - test lab
+# ------------------------------------------------------------------------------
+# Lab only. Not a production deployment. Use the Makefile at the repository root:
+#   make up        generate certs/config, start the lab, wait until ready
+#   make test      run the test suites
+#   make down      stop the lab
+#
+#   client --> datapower :8080 (telemetry) --> echo-backend
+#                 |  async: results-async POST        file: log file
+#                 v                                     v
+#              fluent-bit :9880  <------ tail ------- .run/logs/telemetry.log
+#                 |  mTLS + x-volterra-apisec-auth-token
+#                 v
+#              ce-standin :8443  (validates every record; status API :8081)
+#
+#   fault-sink: misbehaving receiver for resilience tests.
+#
+# Host ports (127.0.0.1 only): 18080 gateway (telemetry ON), 18081 control gateway,
+# 19090 WebGUI, 12020 Fluent Bit API, 18091 CE stand-in status, 18092 fault-sink status.
+#
+# Generated, git-ignored material lives in lab/.run/ (certs, token, rendered
+# DataPower config, logs).
+#
+# SPDX-License-Identifier: Apache-2.0
+# ==============================================================================
+name: dp-telemetry-lab
+
+services:
+
+  datapower:
+    image: ${DP_IMAGE:-icr.io/cpopen/datapower/datapower-limited:10.6.0.6}
+    platform: linux/amd64                       # image is x86-64 only (emulated on ARM hosts)
+    container_name: dpt-datapower
+    environment:
+      DATAPOWER_ACCEPT_LICENSE: "true"
+      DATAPOWER_INTERACTIVE: "true"
+      DATAPOWER_LOG_COLOR: "false"
+    ports:
+      - "127.0.0.1:18080:8080"                  # API gateway, telemetry ON
+      - "127.0.0.1:18081:8081"                  # control gateway, telemetry OFF (baseline)
+      - "127.0.0.1:19090:9090"                  # WebGUI (HTTPS)
+    tty: true
+    stdin_open: true
+    volumes:
+      - ./.run/config:/opt/ibm/datapower/drouter/config:z
+      - ./.run/local:/opt/ibm/datapower/drouter/local:z
+      - ./.run/logs:/opt/ibm/datapower/drouter/temporary/log:z
+      - ./.run/certs/webgui-sscert.pem:/opt/ibm/datapower/root/secure/usrcerts/webgui-sscert.pem:ro
+      - ./.run/certs/webgui-privkey.pem:/opt/ibm/datapower/root/secure/usrcerts/webgui-privkey.pem:ro
+    restart: unless-stopped
+
+  echo-backend:
+    image: node:20-alpine
+    container_name: dpt-echo-backend
+    command: ["node", "/app/server.js"]
+    volumes:
+      - ./echo-backend/server.js:/app/server.js:ro
+    restart: unless-stopped
+
+  fluent-bit:
+    image: ${FLB_IMAGE:-fluent/fluent-bit:3.1}
+    container_name: dpt-fluent-bit
+    env_file: ./.run/lab.env                    # CE_TOKEN (generated)
+    environment:
+      CE_HOST: ce-standin
+      CE_PORT: "8443"
+      CE_URI: /logs/third_party_application/access
+      CE_TLS_CA_FILE: /certs/ca.crt
+      CE_TLS_CRT_FILE: /certs/fluent-bit-client.crt
+      CE_TLS_KEY_FILE: /certs/fluent-bit-client.key
+      DP_TELEMETRY_LOG: /var/log/datapower/telemetry.log
+      FLB_STORAGE_PATH: /var/lib/fluent-bit/telemetry
+    ports:
+      - "127.0.0.1:12020:2020"                  # health / metrics API
+    volumes:
+      - ../src/fluent-bit/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
+      - ../src/fluent-bit/parsers.conf:/fluent-bit/etc/parsers.conf:ro
+      - ../src/fluent-bit/reassemble.lua:/fluent-bit/etc/reassemble.lua:ro
+      - ./.run/certs:/certs:ro
+      - ./.run/logs:/var/log/datapower:ro
+      - flb-storage:/var/lib/fluent-bit
+    depends_on:
+      - ce-standin
+    restart: unless-stopped
+
+  ce-standin:
+    image: node:20-alpine
+    container_name: dpt-ce-standin
+    command: ["node", "/app/server.js"]
+    env_file: ./.run/lab.env                    # CE_TOKEN (generated)
+    environment:
+      TLS_CA: /certs/ca.crt
+      TLS_CERT: /certs/ce-server.crt
+      TLS_KEY: /certs/ce-server.key
+    ports:
+      - "127.0.0.1:18091:8081"                  # status API for tests
+    volumes:
+      - ./ce-standin/server.js:/app/server.js:ro
+      - ./.run/certs:/certs:ro
+    restart: unless-stopped
+
+  fault-sink:
+    image: node:20-alpine
+    container_name: dpt-fault-sink
+    command: ["node", "/app/server.js"]
+    ports:
+      - "127.0.0.1:18092:8080"                  # status API for tests
+    volumes:
+      - ./fault-sink/server.js:/app/server.js:ro
+    restart: unless-stopped
+
+volumes:
+  flb-storage:

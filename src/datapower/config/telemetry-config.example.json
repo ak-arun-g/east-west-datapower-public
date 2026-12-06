@@ -1,0 +1,12 @@
+{
+  "enabled": "true",
+  "mode": "async",
+  "capture_body": "true",
+  "max_body_bytes": 8192,
+  "sample_rate": 1,
+  "capturable_types": "application/json,application/xml,text/xml,application/soap+xml",
+  "http_url": "http://fluent-bit.example.internal:9880/dp_telemetry_http",
+  "health_url": "http://fluent-bit.example.internal:2020/api/v1/health",
+  "metrics_url": "http://fluent-bit.example.internal:2020/api/v1/metrics",
+  "receiver_url": ""
+}
