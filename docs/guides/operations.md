@@ -9,7 +9,7 @@
 | Records in / out | `GET http://<flb>:2020/api/v1/metrics` → `input.http.0.records`, `output.http.0.proc_records` | Both increasing with traffic |
 | Delivery errors | same → `output.http.0.errors`, `retries_failed`, `dropped_records` | Flat |
 | Fluent Bit buffer | `FLB_STORAGE_PATH` disk usage | Well below `storage.total_limit_size` |
-| DataPower | Standard CPU, memory and latency monitoring for the MPGW | No change vs. baseline beyond the expected overhead |
+| DataPower | Standard CPU, memory and latency monitoring for the MPGW or WSP | No change vs. baseline beyond the expected overhead |
 
 Rising `output.http.0.errors` also turns the gate OFF automatically.
 
@@ -52,7 +52,7 @@ in the default log until the gate turns OFF (≤ 3 s).
 ### No records at the CE
 
 1. **Gate state:** find the last `F5_TELEMETRY_HEALTH` message. If it is `UNHEALTHY`, fix the reported check.
-   If there is none, check that the MPGW uses `telemetry-xmlmgr` (or that the scheduled rule is on
+   If there is none, check that the MPGW or WSP uses `telemetry-xmlmgr` (or that the scheduled rule is on
    its XML manager), and that `telemetry_healthcheck.js` is in `local:///`.
 2. **Fluent Bit input:** check whether `input.http.0.records` increases with traffic.
    - No: verify `http_url` and the network from DataPower to 9880. Verify the response rule
@@ -78,7 +78,7 @@ in the default log until the gate turns OFF (≤ 3 s).
 Expected when the content type is not in `capturable_types`, the body is larger than
 `max_body_bytes`, or `capture_body` is `false`.
 
-### Increased latency on the MPGW
+### Increased latency on the MPGW or WSP
 
 Compare with `"enabled": "false"`. Telemetry adds CPU work per captured transaction (header
 copy, body base64, JSON build), and the send itself never waits. To reduce the overhead:
@@ -91,6 +91,6 @@ copy, body base64, JSON build), and the send itself never waits. To reduce the o
 
 - `local:///telemetry-config.json` (contains no secrets)
 - The DataPower default log around the issue, filtered on `telemetry` and `F5_TELEMETRY`
-- `show xml-manager telemetry-xmlmgr`, `show user-agent telemetry-ua`, the MPGW policy export
+- `show xml-manager telemetry-xmlmgr`, `show user-agent telemetry-ua`, the MPGW or WSP policy export
 - Fluent Bit `api/v1/metrics` output and log (redact the token)
 - Firmware version (`show version`) and the release version of this package

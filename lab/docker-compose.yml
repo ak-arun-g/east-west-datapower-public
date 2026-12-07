@@ -16,7 +16,8 @@
 #
 #   fault-sink: misbehaving receiver for resilience tests.
 #
-# Host ports (127.0.0.1 only): 18080 gateway (telemetry ON), 18081 control gateway,
+# Host ports (127.0.0.1 only), overridable with LAB_PORT_* (docs/reference/configuration.md):
+# 18080 MPGW (telemetry ON), 18081 MPGW control, 18082 WSP (telemetry ON), 18083 WSP control,
 # 19090 WebGUI, 12020 Fluent Bit API, 18091 CE stand-in status, 18092 fault-sink status.
 #
 # Generated, git-ignored material lives in lab/.run/ (certs, token, rendered
@@ -37,9 +38,11 @@ services:
       DATAPOWER_INTERACTIVE: "true"
       DATAPOWER_LOG_COLOR: "false"
     ports:
-      - "127.0.0.1:18080:8080"                  # API gateway, telemetry ON
-      - "127.0.0.1:18081:8081"                  # control gateway, telemetry OFF (baseline)
-      - "127.0.0.1:19090:9090"                  # WebGUI (HTTPS)
+      - "127.0.0.1:${LAB_PORT_TEL:-18080}:8080"   # MPGW, telemetry ON
+      - "127.0.0.1:${LAB_PORT_CTL:-18081}:8081"   # control gateway, telemetry OFF (baseline)
+      - "127.0.0.1:${LAB_PORT_WSP:-18082}:8082"   # WSP, telemetry ON
+      - "127.0.0.1:${LAB_PORT_WSP_CTL:-18083}:8083"  # WSP control, telemetry OFF (baseline)
+      - "127.0.0.1:${LAB_PORT_GUI:-19090}:9090"   # WebGUI (HTTPS)
     tty: true
     stdin_open: true
     volumes:
@@ -72,7 +75,7 @@ services:
       DP_TELEMETRY_LOG: /var/log/datapower/telemetry.log
       FLB_STORAGE_PATH: /var/lib/fluent-bit/telemetry
     ports:
-      - "127.0.0.1:12020:2020"                  # health / metrics API
+      - "127.0.0.1:${LAB_PORT_FLB:-12020}:2020"   # health / metrics API
     volumes:
       - ../src/fluent-bit/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf:ro
       - ../src/fluent-bit/parsers.conf:/fluent-bit/etc/parsers.conf:ro
@@ -94,7 +97,7 @@ services:
       TLS_CERT: /certs/ce-server.crt
       TLS_KEY: /certs/ce-server.key
     ports:
-      - "127.0.0.1:18091:8081"                  # status API for tests
+      - "127.0.0.1:${LAB_PORT_CE:-18091}:8081"    # status API for tests
     volumes:
       - ./ce-standin/server.js:/app/server.js:ro
       - ./.run/certs:/certs:ro
@@ -105,7 +108,7 @@ services:
     container_name: dpt-fault-sink
     command: ["node", "/app/server.js"]
     ports:
-      - "127.0.0.1:18092:8080"                  # status API for tests
+      - "127.0.0.1:${LAB_PORT_SINK:-18092}:8080"  # status API for tests
     volumes:
       - ./fault-sink/server.js:/app/server.js:ro
     restart: unless-stopped

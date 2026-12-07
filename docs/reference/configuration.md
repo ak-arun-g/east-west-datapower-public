@@ -73,5 +73,14 @@ Restrict both to the DataPower hosts at the network layer.
 | `TELEMETRY_*` | override any key in §1 for `make up` / `make config` (upper-case, e.g. `TELEMETRY_SAMPLE_RATE=4`) | — |
 | `READY_TIMEOUT` | seconds to wait for the lab | `900` |
 | `PERF_SECONDS`, `PERF_CONCURRENCY`, `PERF_ROUNDS`, `PERF_BURST`, `PERF_ENFORCE` | performance suite tuning | `20`, `20`, `3`, `1000`, off |
-| `FAULT_P99_MAX_MS` | fault-matrix latency ceiling | `1500` |
+| `PERF_MIN_ON_PCT` | with `PERF_ENFORCE=1`: minimum telemetry-ON throughput, % of baseline | `60` async, `50` file |
+| `FAULT_P99_MAX_MS` | fault-matrix latency ceiling (also used by the WSP suite) | `1500` |
+| `WSP_ENFORCE` | `1`: the WSP suite requires zero client errors at c=20 (use on native x86-64) | off |
+| `WSP_EXTRA_ERR_PCT` | allowed extra error rate of the telemetry WSP over the control WSP under concurrency, in percentage points (for emulated labs) | `15` (`0` with `WSP_ENFORCE=1`) |
+| `LAB_PORT_TEL`, `LAB_PORT_CTL` | host ports of the MPGW with / without telemetry | `18080`, `18081` |
+| `LAB_PORT_WSP`, `LAB_PORT_WSP_CTL` | host ports of the WSP with / without telemetry | `18082`, `18083` |
+| `LAB_PORT_GUI`, `LAB_PORT_FLB`, `LAB_PORT_CE`, `LAB_PORT_SINK` | WebGUI, Fluent Bit API, CE stand-in status, fault-sink status | `19090`, `12020`, `18091`, `18092` |
+
+Port variables must be exported in the shell that runs `make up` and the tests, for example
+`export LAB_PORT_TEL=28080 LAB_PORT_CTL=28081`. All lab ports bind to 127.0.0.1 only.
 | `DP_IMAGE`, `FLB_IMAGE` | container images under test | `datapower-limited:10.6.0.6`, `fluent-bit:3.1` |

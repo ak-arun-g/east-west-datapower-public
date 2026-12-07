@@ -1,10 +1,15 @@
 """Shared helpers for the lab test suites (Python 3.8+ standard library only).
 
 Endpoints (see lab/docker-compose.yml):
-  TEL   127.0.0.1:18080  DataPower, telemetry ON
-  CTL   127.0.0.1:18081  DataPower, telemetry OFF (baseline)
-  CE    127.0.0.1:18091  CE stand-in status API
-  SINK  127.0.0.1:18092  fault-sink status API
+  TEL      127.0.0.1:18080  DataPower MPGW, telemetry ON
+  CTL      127.0.0.1:18081  DataPower MPGW, telemetry OFF (baseline)
+  WSP      127.0.0.1:18082  DataPower Web Service Proxy, telemetry ON
+  WSP_CTL  127.0.0.1:18083  DataPower Web Service Proxy, telemetry OFF (baseline)
+  CE       127.0.0.1:18091  CE stand-in status API
+  SINK     127.0.0.1:18092  fault-sink status API
+
+Host ports can be overridden with LAB_PORT_TEL, LAB_PORT_CTL, LAB_PORT_WSP, LAB_PORT_WSP_CTL,
+LAB_PORT_CE, LAB_PORT_SINK.
 
 SPDX-License-Identifier: Apache-2.0
 """
@@ -23,9 +28,12 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 RUN = ROOT / "lab" / ".run"
 CONFIG = RUN / "local" / "telemetry-config.json"
 RESULTS = ROOT / "tests" / "results"
-TEL, CTL = 18080, 18081
-CE_API = "http://127.0.0.1:18091"
-SINK_API = "http://127.0.0.1:18092"
+TEL = int(os.environ.get("LAB_PORT_TEL", "18080"))
+CTL = int(os.environ.get("LAB_PORT_CTL", "18081"))
+WSP = int(os.environ.get("LAB_PORT_WSP", "18082"))
+WSP_CTL = int(os.environ.get("LAB_PORT_WSP_CTL", "18083"))
+CE_API = "http://127.0.0.1:" + os.environ.get("LAB_PORT_CE", "18091")
+SINK_API = "http://127.0.0.1:" + os.environ.get("LAB_PORT_SINK", "18092")
 # The health watcher reads the config every 3 s; two cycles plus margin.
 CONFIG_SETTLE_S = 7
 

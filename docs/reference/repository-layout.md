@@ -19,7 +19,7 @@
 │   │   │   └── telemetry_state.js        shared state module (file | dist store)
 │   │   └── config/
 │   │       ├── telemetry-objects.cfg         required DataPower objects
-│   │       ├── telemetry-rules-example.cfg   MPGW rule wiring reference
+│   │       ├── telemetry-rules-example.cfg   MPGW and WSP rule wiring reference
 │   │       ├── telemetry-peering.cfg         optional: dist state store
 │   │       └── telemetry-config.example.json runtime config template
 │   └── fluent-bit/
@@ -32,7 +32,8 @@
 │   ├── docker-compose.yml        DataPower, Fluent Bit, echo backend, CE stand-in, fault sink
 │   ├── datapower/config/
 │   │   ├── lab-system.cfg        container default-domain system settings
-│   │   └── lab-services.cfg      test gateways: telemetry (host :18080), control (host :18081)
+│   │   └── lab-services.cfg      test gateways: MPGW :18080 / control :18081, WSP :18082 / control :18083
+│   ├── datapower/wsdl/echo.wsdl  WSDL of the lab WSPs (SOAP 1.1 and 1.2 ports)
 │   ├── echo-backend/server.js    JSON / XML / SOAP 1.1 / SOAP 1.2 echo backend
 │   ├── ce-standin/server.js      F5 CE stand-in: mTLS, token, schema validation
 │   ├── fault-sink/server.js      misbehaving receiver (500, slow, hang)
@@ -45,7 +46,7 @@
 ├── tests/
 │   ├── lib/lab.py                shared helpers (stdlib only)
 │   ├── lib/report.py             SUMMARY.md generator
-│   ├── functional/               capture correctness, CE schema, masking, transparency
+│   ├── functional/               capture correctness, CE schema, masking, transparency, WSP
 │   ├── resilience/               receiver fault matrix, health gate, outages
 │   ├── performance/              overhead vs control, CPU/memory, delivery
 │   └── results/                  GENERATED, git-ignored: per-suite JSON + SUMMARY.md

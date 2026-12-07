@@ -2,7 +2,7 @@
 
 Status legend: **Tested** means validated by this release's test suite. **Expected** means
 it uses the same features but was not tested in this release; validate it in a
-pre-production environment first. **Not supported** means it is out of scope for 1.0.
+pre-production environment first. **Not supported** means it is out of scope for 1.1.
 
 ## DataPower firmware
 
@@ -33,8 +33,19 @@ To test another firmware image: `make up DP_IMAGE=<registry>/<image>:<tag> && ma
 |---|---|
 | Multi-Protocol Gateway (HTTP/HTTPS front side) | **Tested** (HTTP front side in lab) |
 | Multi-Protocol Gateway, HTTPS front side | Expected (TLS ends before the processing policy) |
-| Web Service Proxy, XML Firewall | Not supported in 1.0. The actions are generic but not validated |
+| Web Service Proxy (WSDL, SOAP 1.1 and SOAP 1.2, HTTP front side) | **Tested** since 1.1 (static-from-WSDL, document/literal, WSDL validation on) |
+| Web Service Proxy, HTTPS front side; WS-Security, WS-Addressing, MTOM | Expected (metadata). Telemetry runs after DataPower's own WSP processing |
+| XML Firewall | Expected. Same processing rules and actions; not validated |
 | API Connect API Gateway (`apigw`) | Not supported. It uses assembly policies, not processing rules |
+
+### Web Service Proxy specifics
+
+| Behaviour | Detail |
+|---|---|
+| Captured request body | The message DataPower forwards to the backend. A WSP parses every message, so the bytes are DataPower's serialisation (XML declaration, namespace order); the XML content equals the client request (verified by canonical comparison) |
+| Requests rejected by WSDL validation | Rejected exactly as without telemetry. The request rule does not run, so no record is produced |
+| Backend HTTP error with a non-fault SOAP body | The WSP may return 200 to the client (standard WSP behaviour, unchanged by telemetry); the record carries the real backend status |
+| `dst` | The backend endpoint from the WSDL or the endpoint rewrite policy |
 
 ## Message types
 
@@ -80,7 +91,7 @@ To test another firmware image: `make up DP_IMAGE=<registry>/<image>:<tag> && ma
 | Requirement | Version |
 |---|---|
 | Docker Engine with Compose v2 | 24+ |
-| Architecture | x86-64 (native) or ARM64 (emulated; slower, with occasional emulator instability under heavy error logging) |
+| Architecture | x86-64 (native) or ARM64 (emulated; slower, with occasional emulator instability under heavy error logging. Under emulation the WSP XML parser fails part of concurrent requests with "Out of memory", with or without telemetry; run WSP load tests on native x86-64) |
 | Memory | 6 GB free for the lab (DataPower 4 GB) |
 | Python | 3.8+ (standard library only) |
 | OpenSSL | 1.1.1+ |

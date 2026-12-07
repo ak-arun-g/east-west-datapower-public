@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Lab only - WSDL for the Web Service Proxy (WSP) test gateways.
+
+  Document/literal echo service with one SOAP 1.1 and one SOAP 1.2 port.
+  The soap:address locations point at the lab echo backend; the WSP endpoint
+  rewrite policies in lab-services.cfg set the actual listener and backend.
+
+  Operations:
+    GetBalance   request <GetBalance><account/></GetBalance>
+    PlaceOrder   request <PlaceOrder><sku/><qty/></PlaceOrder>
+  Responses are the echo backend's <echo:EchoResponse> element.
+
+  SPDX-License-Identifier: Apache-2.0
+-->
+<wsdl:definitions name="EchoService"
+    targetNamespace="urn:lab:echo:v1"
+    xmlns:tns="urn:lab:echo:v1"
+    xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/"
+    xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+
+  <wsdl:types>
+    <xsd:schema targetNamespace="urn:lab:echo:v1" elementFormDefault="qualified">
+      <xsd:element name="GetBalance">
+        <xsd:complexType>
+          <xsd:sequence>
+            <xsd:element name="account" type="xsd:string"/>
+          </xsd:sequence>
+        </xsd:complexType>
+      </xsd:element>
+      <xsd:element name="PlaceOrder">
+        <xsd:complexType>
+          <xsd:sequence>
+            <xsd:element name="sku" type="xsd:string"/>
+            <xsd:element name="qty" type="xsd:int"/>
+          </xsd:sequence>
+        </xsd:complexType>
+      </xsd:element>
+      <xsd:element name="EchoResponse">
+        <xsd:complexType>
+          <xsd:sequence>
+            <xsd:any minOccurs="0" maxOccurs="unbounded" processContents="lax"/>
+          </xsd:sequence>
+        </xsd:complexType>
+      </xsd:element>
+    </xsd:schema>
+  </wsdl:types>
+
+  <wsdl:message name="GetBalanceRequest"><wsdl:part name="parameters" element="tns:GetBalance"/></wsdl:message>
+  <wsdl:message name="PlaceOrderRequest"><wsdl:part name="parameters" element="tns:PlaceOrder"/></wsdl:message>
+  <wsdl:message name="EchoResponse"><wsdl:part name="parameters" element="tns:EchoResponse"/></wsdl:message>
+
+  <wsdl:portType name="EchoPortType">
+    <wsdl:operation name="GetBalance">
+      <wsdl:input message="tns:GetBalanceRequest"/>
+      <wsdl:output message="tns:EchoResponse"/>
+    </wsdl:operation>
+    <wsdl:operation name="PlaceOrder">
+      <wsdl:input message="tns:PlaceOrderRequest"/>
+      <wsdl:output message="tns:EchoResponse"/>
+    </wsdl:operation>
+  </wsdl:portType>
+
+  <wsdl:binding name="EchoSoap11Binding" type="tns:EchoPortType">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="GetBalance">
+      <soap:operation soapAction="urn:GetBalance"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PlaceOrder">
+      <soap:operation soapAction="urn:PlaceOrder"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+
+  <wsdl:binding name="EchoSoap12Binding" type="tns:EchoPortType">
+    <soap12:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="GetBalance">
+      <soap12:operation soapAction="urn:GetBalance"/>
+      <wsdl:input><soap12:body use="literal"/></wsdl:input>
+      <wsdl:output><soap12:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="PlaceOrder">
+      <soap12:operation soapAction="urn:PlaceOrder"/>
+      <wsdl:input><soap12:body use="literal"/></wsdl:input>
+      <wsdl:output><soap12:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+
+  <wsdl:service name="EchoService">
+    <wsdl:port name="EchoSoap11Port" binding="tns:EchoSoap11Binding">
+      <soap:address location="http://echo-backend:8080/soap/echo11"/>
+    </wsdl:port>
+    <wsdl:port name="EchoSoap12Port" binding="tns:EchoSoap12Binding">
+      <soap12:address location="http://echo-backend:8080/soap/echo12"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

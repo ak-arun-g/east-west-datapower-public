@@ -50,6 +50,7 @@ fi
 
 # --- GatewayScript (STORE constant set in the copy only) -------------------------
 cp "$SRC"/gatewayscript/*.js "$RUN/local/"
+cp "$LAB"/datapower/wsdl/*.wsdl "$RUN/local/"          # WSDL for the lab Web Service Proxies
 sed -i.bak -E "s|^var STORE = '[a-z]+'; // @@STATE_STORE@@|var STORE = '$STORE'; // @@STATE_STORE@@|" "$RUN/local/telemetry_state.js"
 rm -f "$RUN/local/telemetry_state.js.bak"
 grep -q "var STORE = '$STORE'; // @@STATE_STORE@@" "$RUN/local/telemetry_state.js" \

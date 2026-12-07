@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.0.0 |
+| Version | 1.1.0 |
 | Audience | DataPower engineers, integration engineers, support |
 | Related | [HLD](HLD.md) · [Configuration reference](../reference/configuration.md) · [Record format](../reference/record-format.md) |
 
@@ -16,7 +16,7 @@
 | `src/datapower/gatewayscript/telemetry_state.js` | `local:///` | Shared state module (`require`d) |
 | `src/datapower/config/telemetry-config.example.json` | `local:///telemetry-config.json` | Runtime configuration |
 | `src/datapower/config/telemetry-objects.cfg` | domain configuration | User agent, XML manager, actions, scheduled rule, log target |
-| `src/datapower/config/telemetry-rules-example.cfg` | — (reference) | How to wire actions into MPGW rules |
+| `src/datapower/config/telemetry-rules-example.cfg` | — (reference) | How to wire actions into MPGW and WSP rules |
 | `src/datapower/config/telemetry-peering.cfg` | domain configuration (optional) | Gateway-peering for the `dist` state store |
 | `src/fluent-bit/*` | Fluent Bit host | Pipeline, parsers, Lua filter, environment template |
 
@@ -25,7 +25,7 @@
 | Object | Type | Key settings | Why |
 |---|---|---|---|
 | `telemetry-ua` | User Agent | `timeout 2`, `max-redirects 0`, `add-header-policy "*/dp_telemetry*" Content-Type application/json` | `results-async` uses the XML manager's user agent. The default 300 s timeout held memory per pending send; under load against a hung receiver, memory grew to 5.6 GiB in 40 s. `results-async` sends `text/plain`, which Fluent Bit's HTTP input rejects with 400 |
-| `telemetry-xmlmgr` | XML Manager | `user-agent telemetry-ua`, `schedule-rule telemetry-healthcheck-rule 3` | Binds the user agent to the MPGW and runs the health watcher every 3 s |
+| `telemetry-xmlmgr` | XML Manager | `user-agent telemetry-ua`, `schedule-rule telemetry-healthcheck-rule 3` | Binds the user agent to the MPGW or WSP and runs the health watcher every 3 s |
 | `telemetry-healthcheck-rule` | Processing rule | one GatewayScript action, input/output NULL | Body of the scheduled rule |
 | `telemetry-req-gws` | GatewayScript action | input `INPUT`, output `NULL` | Never writes the request |
 | `telemetry-rsp-gws` | GatewayScript action | input `INPUT`, output `NULL` | Never writes the response |
@@ -51,6 +51,18 @@ scheduled rule : telemetry-healthcheck-gws                                    (e
 
 The layout is identical in both modes. The mode is a runtime setting: in file mode the
 response script logs the record and selects the skip rule.
+
+The same layout applies to a Web Service Proxy (since 1.1), using `wsm-rule` objects in the
+WSP's `wsm-stylepolicy`, with the WSP's XML manager set to `telemetry-xmlmgr`. WSP specifics:
+
+- The WSP runs its own WSDL/schema validation before the request rule. Rejected requests never
+  reach `telemetry_request.js` and produce no record; the client sees the WSP fault unchanged.
+- The WSP parses the message, so `session.input` in both scripts is DataPower's serialisation
+  of the SOAP message (same XML content as on the wire, possibly different bytes).
+- `var://service/routing-url` (the `dst` field) is the endpoint from the WSDL or the endpoint
+  rewrite policy.
+- `hm.current.statusCode` in the response rule is the backend status, even where the WSP
+  returns 200 to the client for an HTTP error carrying a non-fault SOAP body.
 
 ## 3. Runtime state machine
 
