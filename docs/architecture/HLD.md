@@ -101,7 +101,7 @@ This solution makes DataPower report each API transaction to the F5 CE without:
 | Network call from DataPower | Yes, fire-and-forget, 2 s timeout | None |
 | Shared filesystem needed | No | Yes. Fluent Bit must read the DataPower log directory |
 | Latency to CE | ~1 s (1,000-record burst delivered in 3 s) | Seconds to minutes; limited by log target write rate (1,000-record burst in 36 s) |
-| Throughput vs no-telemetry baseline (native x86-64, saturation) | 69% | 58% |
+| Throughput vs no-telemetry baseline (native x86-64, saturation) | 65–69% | 55–60% |
 | When to choose | Default for all deployments | Network path from DataPower to Fluent Bit not allowed, Fluent Bit co-located on the same host |
 
 ## 5. Key design decisions
@@ -151,7 +151,7 @@ Measured on DataPower 10.6.0.6, native Linux x86-64 (AWS EC2), at saturation (c=
 |---|---|---|---|
 | Telemetry configured, OFF (gate closed / disabled) | **96–105%** (no measurable cost) | none | flat |
 | async mode, ON (every transaction captured) | **65–69%** | ~+5 ms | ~270–290 MiB peak |
-| file mode, ON | 58–60% | ~+8 ms | ~270–280 MiB peak |
+| file mode, ON | 55–60% | ~+8 ms | ~270–280 MiB peak |
 
 - In every receiver fault scenario (hang, slow, 500, refused, black hole) there were 0
   client failures and no client waited for the receiver. Under heavy concurrency, a receiver

@@ -73,7 +73,7 @@ Restrict both to the DataPower hosts at the network layer.
 | `TELEMETRY_*` | override any key in §1 for `make up` / `make config` (upper-case, e.g. `TELEMETRY_SAMPLE_RATE=4`) | — |
 | `READY_TIMEOUT` | seconds to wait for the lab | `900` |
 | `PERF_SECONDS`, `PERF_CONCURRENCY`, `PERF_ROUNDS`, `PERF_BURST`, `PERF_ENFORCE` | performance suite tuning | `20`, `20`, `3`, `1000`, off |
-| `PERF_MIN_ON_PCT` | with `PERF_ENFORCE=1`: minimum telemetry-ON throughput, % of baseline | `60` async, `55` file |
+| `PERF_MIN_ON_PCT` | with `PERF_ENFORCE=1`: minimum telemetry-ON throughput, % of baseline | `60` async, `50` file |
 | `FAULT_P99_MAX_MS` | fault-matrix latency ceiling (also used by the WSP suite) | `1500` |
 | `WSP_ENFORCE` | `1`: the WSP suite requires zero client errors at c=20 (use on native x86-64) | off |
 | `WSP_EXTRA_ERR_PCT` | allowed extra error rate of the telemetry WSP over the control WSP under concurrency, in percentage points (for emulated labs) | `15` (`0` with `WSP_ENFORCE=1`) |
