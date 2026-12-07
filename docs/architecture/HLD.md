@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.0.0 |
+| Version | 1.1.0 |
 | Status | Released for review |
 | Audience | Product management, solution architects, engineering leads, customer architects |
 | Related | [LLD](LLD.md) · [Installation Guide](../guides/installation.md) · [Compatibility](../reference/compatibility.md) · [Test Report](../testing/test-report.md) |
@@ -26,15 +26,16 @@ This solution makes DataPower report each API transaction to the F5 CE without:
 **In scope**
 
 - HTTP/HTTPS APIs on a DataPower Multi-Protocol Gateway (MPGW)
+- SOAP web services on a DataPower Web Service Proxy (WSP), since 1.1
 - Body capture for JSON, XML, SOAP 1.1 and SOAP 1.2
 - Metadata capture for all HTTP methods and content types
 - Delivery to F5 CE through Fluent Bit with mutual TLS and the API token
 - Automatic ON/OFF according to the health of the delivery path
 
-**Out of scope (1.0)**
+**Out of scope (1.1)**
 
-- API Connect API Gateway service (`apigw`), Web Service Proxy and XML Firewall service types.
-  The actions are generic, but only MPGW is validated.
+- API Connect API Gateway service (`apigw`): it uses assembly policies, not processing rules.
+- XML Firewall: the actions are generic, but only MPGW and WSP are validated.
 - Non-HTTP protocols (MQ, Kafka, SFTP)
 - Guaranteed delivery. Telemetry is best-effort by design (see §6).
 - Payload transformation or redaction rules beyond header masking
@@ -57,6 +58,7 @@ This solution makes DataPower report each API transaction to the F5 CE without:
                          ┌──────────────────────── DataPower (one domain) ───────────────────────┐
                          │                                                                       │
  API client ──HTTP(S)──► │ MPGW  ── request rule ─────────────────────────────────►  backend    │
+     (or SOAP client)    │ or WSP                                                                │
                          │   │      1. telemetry-req-gws   capture → context (output NULL)        │
                          │   │      2. results             original request → backend           │
                          │   │                                                                   │
@@ -147,9 +149,9 @@ Measured on DataPower 10.6.0.6, native Linux x86-64 (AWS EC2), at saturation (c=
 
 | Scenario | Throughput vs no-telemetry baseline | Added p50 latency | DataPower memory |
 |---|---|---|---|
-| Telemetry configured, OFF (gate closed / disabled) | **96–102%** (no measurable cost) | none | flat |
-| async mode, ON (every transaction captured) | **69%** | ~+5 ms | ~270 MiB peak |
-| file mode, ON | 58% | ~+8 ms | ~270 MiB peak |
+| Telemetry configured, OFF (gate closed / disabled) | **96–105%** (no measurable cost) | none | flat |
+| async mode, ON (every transaction captured) | **65–69%** | ~+5 ms | ~270–290 MiB peak |
+| file mode, ON | 58–60% | ~+8 ms | ~270–280 MiB peak |
 
 - In every receiver fault scenario (hang, slow, 500, refused, black hole) there were 0
   client failures and no client waited for the receiver. Under heavy concurrency, a receiver
@@ -166,6 +168,7 @@ Measured on DataPower 10.6.0.6, native Linux x86-64 (AWS EC2), at saturation (c=
 | DataPower firmware | **Tested:** 10.6.0.6. **Expected compatible:** 10.5.0.x LTS and 10.6 CD releases. Validate before production ([matrix](../reference/compatibility.md)) |
 | Form factors | Physical, virtual, Linux, container. Only built-in features are used |
 | Fluent Bit | 3.1 tested; 2.2+ expected |
+| Service types | Multi-Protocol Gateway (since 1.0), Web Service Proxy (since 1.1). Same actions and rule layout |
 | Message types | JSON, XML, SOAP 1.1, SOAP 1.2 bodies; all other types metadata-only |
 | Configuration changes | Live within ~3 s (`telemetry-config.json`), including the delivery mode |
 

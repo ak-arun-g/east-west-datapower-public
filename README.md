@@ -7,8 +7,9 @@ and no network call on the live transaction path.
 
 | | |
 |---|---|
-| **Version** | 1.0.0 ([release notes](RELEASE.md)) |
+| **Version** | 1.1.0 ([release notes](RELEASE.md)) |
 | **DataPower** | Tested on 10.6.0.6. Expected to be compatible with 10.5 LTS and 10.6 CD ([compatibility](docs/reference/compatibility.md)) |
+| **Service types** | Multi-Protocol Gateway (MPGW), Web Service Proxy (WSP, since 1.1) |
 | **Captured message types** | JSON, XML, SOAP 1.1, SOAP 1.2 (bodies); metadata for all HTTP traffic |
 | **Delivery modes** | `async` (default): DataPower `results-async` → Fluent Bit HTTP input<br>`file`: DataPower log target → Fluent Bit tail |
 | **Output** | F5 CE, HTTPS with mutual TLS and the `x-volterra-apisec-auth-token` header |
@@ -28,7 +29,7 @@ and no network call on the live transaction path.
 ## How it works
 
 ```
- client ──► DataPower MPGW ───────────────────────────────► backend
+ client ──► DataPower MPGW/WSP ────────────────────────────► backend
               │ request rule:  telemetry_request.js   (capture, output NULL)
               │ response rule: telemetry_response.js  (build record, output NULL)
               │                send: results-async ─┐  (async mode, no wait)
@@ -60,13 +61,14 @@ Prerequisites: Docker with Compose v2, OpenSSL, Python 3.8+, curl, and access to
 
 ```bash
 make up            # generate lab certs, start DataPower + Fluent Bit + CE stand-in (async mode)
-make test          # functional and resilience suites
+make test          # functional (MPGW + WSP) and resilience suites
 make config MODE=file  # switch to file mode at runtime (applies within ~3 s, no restart)
 make test-all      # full matrix (both modes, incl. performance), report in tests/results/
 make clean         # stop and delete everything generated
 ```
 
-`make help` lists all targets. The lab generates its own CA, certificates, CE token and
+`make help` lists all targets. Lab host ports start at 18080 and can be changed with
+`LAB_PORT_*` variables ([configuration §5](docs/reference/configuration.md#5-lab-variables-make)). The lab generates its own CA, certificates, CE token and
 DataPower admin password in `lab/.run/`. That directory is git-ignored and never shipped.
 
 ## Repository layout

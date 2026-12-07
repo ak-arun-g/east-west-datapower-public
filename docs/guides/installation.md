@@ -1,10 +1,10 @@
 # Installation Guide
 
-Installs DataPower API Telemetry 1.0.0 into an existing DataPower domain and connects it to
+Installs DataPower API Telemetry 1.1.0 into an existing DataPower domain and connects it to
 your F5 Distributed Cloud CE through Fluent Bit.
 
 **Time required:** about 60 minutes per environment.
-**Change impact:** the MPGW policy gains telemetry actions. Client traffic is not modified.
+**Change impact:** the MPGW or WSP policy gains telemetry actions. Client traffic is not modified.
 Roll back by removing the actions (§7).
 
 ---
@@ -15,7 +15,7 @@ Roll back by removing the actions (§7).
 
 | Item | Requirement |
 |---|---|
-| DataPower | 10.5.0.x LTS or 10.6.x ([compatibility](../reference/compatibility.md)); an MPGW serving the APIs to observe |
+| DataPower | 10.5.0.x LTS or 10.6.x ([compatibility](../reference/compatibility.md)); a Multi-Protocol Gateway (MPGW) or Web Service Proxy (WSP) serving the APIs to observe |
 | Access | Domain administrator (CLI or WebGUI) for the target domain |
 | Fluent Bit host | Linux VM or container, Fluent Bit 3.1+, reachable from DataPower on TCP 9880 and 2020 |
 | F5 CE | API discovery endpoint host, port and ingest URI; API token; CA certificate for the CE; client certificate and key issued for this integration |
@@ -34,8 +34,8 @@ Roll back by removing the actions (§7).
 ### 1.3 Download and verify
 
 ```bash
-sha256sum -c datapower-api-telemetry-1.0.0.tar.gz.sha256
-tar xzf datapower-api-telemetry-1.0.0.tar.gz && cd datapower-api-telemetry-1.0.0
+sha256sum -c datapower-api-telemetry-1.1.0.tar.gz.sha256
+tar xzf datapower-api-telemetry-1.1.0.tar.gz && cd datapower-api-telemetry-1.1.0
 ```
 
 ---
@@ -167,6 +167,27 @@ its current XML manager, add these to that XML manager instead:
 
 Check first that the backend calls of this MPGW do not rely on the old user agent's settings.
 
+### 3.5 Wire a Web Service Proxy (optional)
+
+A WSP uses the same actions in the same order. Its rules are `wsm-rule` objects in the WSP's
+processing policy (`wsm-stylepolicy`); the WebGUI shows them under the WSP's *Policy* tab, per
+WSDL, service, port or operation. See the WSP section of `telemetry-rules-example.cfg`.
+
+1. In each request rule you want to observe, add `telemetry-req-gws` as the **first** action.
+2. In the matching response rule, add `telemetry-rsp-gws` first and `telemetry-send` **last**,
+   after the results action.
+3. Set the WSP's XML manager to `telemetry-xmlmgr` (or add `telemetry-ua` and the scheduled
+   rule to its current XML manager, as for the MPGW).
+
+What to expect with a WSP:
+
+- WSDL validation is unchanged. Requests the WSP rejects never reach the telemetry actions,
+  so they produce no record.
+- Recorded SOAP bodies are the message as DataPower forwards it: same XML content, possibly
+  different bytes (XML declaration, namespace declaration order).
+- Wire the request and response rule at the same level (for example, both at WSDL level).
+  The response script only builds a record when the request script captured the transaction.
+
 Then save the configuration:
 
 ```
@@ -183,7 +204,7 @@ write memory
 | # | Check | Expected |
 |---|---|---|
 | 1 | DataPower default log, category `gatewayscript-user`, within 15 s | `F5_TELEMETRY_HEALTH: HEALTHY - all checks passed` |
-| 2 | Send a test call: `curl -H 'X-Request-ID: install-check-1' https://<api>/...` | Normal response, unchanged |
+| 2 | Send a test call: `curl -H 'X-Request-ID: install-check-1' https://<api>/...` (WSP: a valid SOAP request for one WSDL operation) | Normal response, unchanged |
 | 3 | Fluent Bit metrics `curl -s http://<flb>:2020/api/v1/metrics` | `input.http.0.records` and `output.http.0.proc_records` increase; `errors` stays 0 |
 | 4 | F5 Distributed Cloud console, API discovery for the CE | The endpoint of the test call appears |
 
@@ -222,7 +243,7 @@ If check 1 shows `UNHEALTHY`, the message gives the failing check. See
 ## 7. Rollback
 
 1. Set `"enabled": "false"` (immediate pass-through), then
-2. remove the telemetry actions from the MPGW rules and restore the MPGW XML manager, then
+2. remove the telemetry actions from the MPGW or WSP rules and restore the service's XML manager, then
 3. optionally delete the objects (`telemetry-*`) and the files in `local:///`, and
 4. `write memory`.
 
